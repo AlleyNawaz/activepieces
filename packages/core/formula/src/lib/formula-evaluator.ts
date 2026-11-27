@@ -393,8 +393,21 @@ function findNextFunctionCall(
     fromPos: number,
     fnNames: Set<string>,
 ): { start: number, openParen: number } | null {
+    let inString: '"' | '\'' | null = null
     for (let i = fromPos; i < text.length; i++) {
-        if (!/[a-z_]/i.test(text[i])) continue
+        const ch = text[i]
+        if (inString) {
+            if (ch === inString && !isEscaped({ text, index: i })) {
+                inString = null
+            }
+            continue
+        }
+        if (ch === '"' || ch === '\'') {
+            inString = ch
+            continue
+        }
+        if (!/[a-z_]/i.test(ch)) continue
+        if (i > 0 && /[a-z0-9_]/i.test(text[i - 1])) continue
         const wordMatch = text.slice(i).match(/^([a-z_][a-z0-9_]*)\s*\(/i)
         if (wordMatch && fnNames.has(wordMatch[1])) {
             const openParen = i + wordMatch[0].length - 1
@@ -402,6 +415,14 @@ function findNextFunctionCall(
         }
     }
     return null
+}
+
+function isEscaped({ text, index }: { text: string, index: number }): boolean {
+    let backslashes = 0
+    for (let i = index - 1; i >= 0 && text[i] === '\\'; i--) {
+        backslashes++
+    }
+    return backslashes % 2 === 1
 }
 
 function findMatchingParen(text: string, openPos: number): number {

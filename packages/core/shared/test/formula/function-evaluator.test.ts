@@ -781,3 +781,38 @@ describe('formulaEvaluator wrapper detection', () => {
         expect(formulaEvaluator.containsWrapper(input)).toBe(true)
     })
 })
+
+describe('string literals and identifier boundaries', () => {
+    it('preserves double-quoted string containing if(...)', () =>
+        expect(result('uppercase("if(a; b; c)")')).toBe('IF(A; B; C)'))
+
+    it('preserves single-quoted string containing if(...)', () =>
+        expect(result("uppercase('if(a; b; c)')")).toBe('IF(A; B; C)'))
+
+    it('preserves if(...) inside string passed to replace', () =>
+        expect(result('replace("call if(x; 1; 2)"; "x"; "y")')).toBe('call if(y; 1; 2)'))
+
+    it('does not match function names at word suffixes inside strings', () =>
+        expect(result('replace("image.gif(1; 2; 3)"; "image"; "photo")')).toBe('photo.gif(1; 2; 3)'))
+
+    it('does not reject trailing space after semicolon inside a string literal', () =>
+        expect(result('uppercase("sum(1; )")')).toBe('SUM(1; )'))
+
+    it('preserves other function calls inside string literals', () =>
+        expect(result('combine("note: "; "replace(old; new)")')).toBe('note: replace(old; new)'))
+
+    it('tracks escaped quotes inside string literals', () =>
+        expect(result('uppercase("hello \\"if(1; 2; 3)\\" world")')).toBe('HELLO "IF(1; 2; 3)" WORLD'))
+
+    it('evaluates real if() while ignoring if() inside its condition string', () =>
+        expect(result('if(contains("what if(a; b; c)"; "if("); "yes"; "no")')).toBe('yes'))
+
+    it('evaluates real if() returning a string containing if()', () =>
+        expect(result('combine("a"; if(true; "if(1; 2; 3)"; "no"))')).toBe('aif(1; 2; 3)'))
+
+    it('reports the full unknown function name instead of matching an inner suffix', () =>
+        expect(error('my_if(true; 1; 2)')).toContain('"my_if"'))
+
+    it('does not attribute validation errors from my_if(1; ) to if()', () =>
+        expect(error('my_if(1; )')).not.toContain('if() is missing'))
+})
